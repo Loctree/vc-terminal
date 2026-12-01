@@ -471,6 +471,29 @@ mod tests {
         (dir, socket_path, ipc_listener, events)
     }
 
+    fn shutdown_write(client: &UnixStream) {
+        match client.shutdown(Shutdown::Write) {
+            Ok(()) => (),
+            // On Darwin/BSD, shutdown() returns ENOTCONN if the peer already closed the socket
+            // (e.g. after reading a newline-terminated message or rejecting an overflow).
+            Err(err) if err.kind() == ErrorKind::NotConnected => (),
+            Err(err) => panic!("shutdown write: {err:?}"),
+        }
+    }
+
+    fn process_next_message(listener: &mut IpcListener<InertEventProxy>) {
+        let deadline = Instant::now() + Duration::from_secs(2);
+        loop {
+            match listener.process_message() {
+                Ok(()) => return,
+                Err(err) if err.kind() == ErrorKind::WouldBlock && Instant::now() < deadline => {
+                    thread::sleep(Duration::from_millis(5));
+                },
+                Err(err) => panic!("process message: {err:?}"),
+            }
+        }
+    }
+
     #[test]
     fn test_immediate_native_shaped_create_window() {
         let (_dir, socket_path, mut listener, events) = setup_listener();
@@ -542,11 +565,11 @@ mod tests {
             client.flush().expect("flush first half");
             thread::sleep(Duration::from_millis(50));
             client.write_all(second.as_bytes()).expect("client write second half");
-            client.shutdown(Shutdown::Write).expect("shutdown write");
+            shutdown_write(&client);
         });
 
         thread::sleep(Duration::from_millis(20));
-        listener.process_message().expect("process message");
+        process_next_message(&mut listener);
 
         client_thread.join().expect("join client thread");
 
@@ -715,11 +738,11 @@ mod tests {
         let client_thread = thread::spawn(move || {
             let mut client = UnixStream::connect(&socket_path).expect("client connect");
             client.write_all(b"{not valid json}\n").expect("client write");
-            client.shutdown(Shutdown::Write).expect("shutdown write");
+            shutdown_write(&client);
         });
 
         thread::sleep(Duration::from_millis(20));
-        listener.process_message().expect("process message");
+        process_next_message(&mut listener);
 
         client_thread.join().expect("join client thread");
 
@@ -884,12 +907,20 @@ mod tests {
             let padding_needed = (MAX_IPC_MESSAGE_SIZE + 1024).saturating_sub(json.len());
             json.extend(std::iter::repeat_n(' ', padding_needed));
             json.push('\n');
-            client.write_all(json.as_bytes()).expect("client write");
-            client.shutdown(Shutdown::Write).expect("shutdown write");
+            // The server closes the socket as soon as the size cap is exceeded, so late chunks
+            // and write shutdown may legitimately observe peer close.
+            match client.write_all(json.as_bytes()) {
+                Ok(()) => (),
+                Err(err)
+                    if matches!(err.kind(), ErrorKind::BrokenPipe | ErrorKind::ConnectionReset) => {
+                },
+                Err(err) => panic!("client write: {err:?}"),
+            }
+            shutdown_write(&client);
         });
 
         thread::sleep(Duration::from_millis(20));
-        listener.process_message().expect("process message");
+        process_next_message(&mut listener);
 
         client_thread.join().expect("join client thread");
 
@@ -917,11 +948,11 @@ mod tests {
             let mut payload = json.into_bytes();
             payload.push(b'\n');
             client.write_all(&payload).expect("client write");
-            client.shutdown(Shutdown::Write).expect("shutdown write");
+            shutdown_write(&client);
         });
 
         thread::sleep(Duration::from_millis(20));
-        listener.process_message().expect("process message");
+        process_next_message(&mut listener);
 
         client_thread.join().expect("join client thread");
 
