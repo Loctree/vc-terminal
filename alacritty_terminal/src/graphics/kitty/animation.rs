@@ -10,6 +10,8 @@
 //!
 //! See: <https://sw.kovidgoyal.net/kitty/graphics-protocol/#animation>
 
+use std::collections::hash_map::Entry;
+
 use log::debug;
 
 use super::decode::decode_payload;
@@ -292,26 +294,29 @@ pub fn load_animation_frame(
     let src_height = graphic_data.height;
 
     // Lazy promotion: if no animation exists yet, create one from the existing image.
-    if !state.animation_states.contains_key(&image_id) {
-        // Use direct field access to avoid borrowing all of `state` through a method.
-        let img =
-            state.images.get(&image_id).ok_or_else(|| format!("image id={image_id} not found"))?;
+    let anim = match state.animation_states.entry(image_id) {
+        Entry::Occupied(entry) => entry.into_mut(),
+        Entry::Vacant(entry) => {
+            // Use direct field access to avoid borrowing all of `state` through a method.
+            let img = state
+                .images
+                .get(&image_id)
+                .ok_or_else(|| format!("image id={image_id} not found"))?;
 
-        let first_pixels = ensure_rgba(&img.data.pixels, img.data.color_type);
-        let first_frame = AnimationFrame {
-            width: img.data.width,
-            height: img.data.height,
-            pixels: first_pixels,
-            gap_ms: 0,
-            composition_mode: CompositionMode::Overwrite,
-            background: 0,
-        };
+            let first_pixels = ensure_rgba(&img.data.pixels, img.data.color_type);
+            let first_frame = AnimationFrame {
+                width: img.data.width,
+                height: img.data.height,
+                pixels: first_pixels,
+                gap_ms: 0,
+                composition_mode: CompositionMode::Overwrite,
+                background: 0,
+            };
 
-        state.animation_states.insert(image_id, AnimationState::new(first_frame));
-        debug!("[kitty] promoted image id={image_id} to animation");
-    }
-
-    let anim = state.animation_states.get_mut(&image_id).unwrap();
+            debug!("[kitty] promoted image id={image_id} to animation");
+            entry.insert(AnimationState::new(first_frame))
+        },
+    };
     let canvas_width = anim.frames[0].width;
     let canvas_height = anim.frames[0].height;
 
