@@ -474,25 +474,28 @@ fn detached_child_exits_without_host_signal() {
 
 #[test]
 fn close_keeps_durable_server_available_for_reattach() {
-    use std::fs;
     use std::path::Path;
-    use std::time::{Duration, Instant, SystemTime};
+    use std::time::{Duration, Instant};
 
-    let nonce = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap().as_nanos();
-    let root = env::temp_dir().join(format!("vc-terminal-detach-{}-{nonce}", std::process::id()));
-    fs::create_dir(&root).unwrap();
-    let ready = root.join("ready");
-    let session = root.join("session");
-    let reattached = root.join("reattached");
+    let root = tempfile::tempdir().unwrap();
+    let ready = root.path().join("ready");
+    let session_tmp = root.path().join("session.tmp");
+    let session = root.path().join("session");
+    let reattached = root.path().join("reattached");
 
-    let script = format!(
-        "nohup /bin/sh -c 'sleep 0.1; printf workspace-alpha > {}' </dev/null >/dev/null 2>&1 & \
-         printf ready > {}; wait",
-        session.display(),
-        ready.display()
-    );
+    // Signal readiness from inside the `nohup` child so `drop(pty)` cannot send a PTY hangup
+    // before `nohup` ignores `SIGHUP`, and publish `session` via atomic rename.
     let options = Options {
-        shell: Some(crate::tty::Shell::new("/bin/sh".into(), vec!["-c".into(), script])),
+        shell: Some(crate::tty::Shell::new("/bin/sh".into(), vec![
+            "-c".into(),
+            "nohup /bin/sh -c 'printf ready > \"$1\"; sleep 0.1; printf workspace-alpha > \"$2\" \
+             && mv \"$2\" \"$3\"' _ \"$1\" \"$2\" \"$3\" </dev/null >/dev/null 2>&1 & wait"
+                .into(),
+            "_".into(),
+            ready.to_string_lossy().into_owned(),
+            session_tmp.to_string_lossy().into_owned(),
+            session.to_string_lossy().into_owned(),
+        ])),
         child_exit_behavior: ChildExitBehavior::Detach,
         ..Options::default()
     };
@@ -508,23 +511,18 @@ fn close_keeps_durable_server_available_for_reattach() {
     wait_for_test_path(&session);
 
     let status = Command::new("/bin/sh")
-        .args([
-            "-c",
-            &format!(
-                "test \"$(cat {})\" = workspace-alpha && touch {}",
-                session.display(),
-                reattached.display()
-            ),
-        ])
+        .arg("-c")
+        .arg("test \"$(cat \"$1\")\" = workspace-alpha && touch \"$2\"")
+        .arg("_")
+        .arg(&session)
+        .arg(&reattached)
         .status()
         .unwrap();
     assert!(status.success());
     assert!(reattached.exists());
 
-    fs::remove_dir_all(root).unwrap();
-
     fn wait_for_test_path(path: &Path) {
-        let deadline = Instant::now() + Duration::from_secs(2);
+        let deadline = Instant::now() + Duration::from_secs(5);
         while !path.exists() && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(10));
         }
