@@ -19,7 +19,7 @@ use crate::logging::LOG_TARGET_IPC_CONFIG;
 
 /// CLI options for the main Alacritty executable.
 #[derive(Parser, Default, Debug)]
-#[clap(author, about, version = env!("VERSION"))]
+#[clap(author, about, display_name = "vc-terminal", version = env!("VERSION"))]
 pub struct Options {
     /// Hosted window helper; the product's signed Main owns the public app.
     #[cfg(target_os = "macos")]
@@ -448,6 +448,15 @@ mod tests {
     #[cfg(target_os = "linux")]
     use clap_complete::Shell;
     use toml::Table;
+
+    #[test]
+    fn version_flags_display_product_name() {
+        for flag in ["--version", "-V"] {
+            let version = Options::try_parse_from(["alacritty", flag]).unwrap_err();
+            assert_eq!(version.kind(), clap::error::ErrorKind::DisplayVersion);
+            assert_eq!(version.to_string(), concat!("vc-terminal ", env!("VERSION"), "\n"));
+        }
+    }
 
     #[cfg(target_os = "macos")]
     #[test]

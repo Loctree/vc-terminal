@@ -8,6 +8,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 Notable changes to the `alacritty_terminal` crate are documented in its
 [CHANGELOG](./alacritty_terminal/CHANGELOG.md).
 
+## 4.6.1
+
+### Packaging
+
+- Align the standalone vc-terminal version with the Vibecrafted suite.
+- Show vc-terminal as the product name in Windows installer metadata.
+
+### Fixed
+
+- Report `vc-terminal` as the product name in `--version` and `-V`.
+
 ## 0.18.1
 
 ### Packaging

@@ -39,7 +39,7 @@ class MacOSReleaseTests(unittest.TestCase):
         self.metadata.write_text(json.dumps(metadata))
         self.binary = self.root / "target/release/alacritty"
         self.binary.parent.mkdir(parents=True)
-        self.binary.write_text(f"#!/bin/sh\nprintf '%s\\n' 'alacritty {self.version} ({short})'\n")
+        self.binary.write_text(f"#!/bin/sh\nprintf '%s\\n' 'vc-terminal {self.version} ({short})'\n")
         self.binary.chmod(0o755)
         driver = self.tools / "driver"
         driver.write_text(f"#!{sys.executable}\n" + r'''
@@ -123,7 +123,7 @@ elif name == 'hdiutil':
                 self.assertIn("--timestamp", command)
 
     def test_stale_binary_is_rejected(self):
-        self.binary.write_text("#!/bin/sh\necho 'alacritty 0.0.0 (stale)'\n")
+        self.binary.write_text("#!/bin/sh\necho 'vc-terminal 0.0.0 (stale)'\n")
         result = self.run_packaging("--skip-build", "--skip-dmg", success=False)
         self.assertIn("does not match Cargo version and HEAD", result.stdout)
         self.assertFalse(self.dist.exists())
