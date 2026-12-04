@@ -111,7 +111,19 @@ jobs:
           umask 077
           signing_dir="$(mktemp -d "$RUNNER_TEMP/vc-terminal-sign.XXXXXX")"
           keychain="$signing_dir/signing.keychain-db"
+          # codesign resolves the private key through the user search list;
+          # --keychain alone finds the certificate and then fails with "The
+          # specified item could not be found in the keychain". Put the
+          # disposable keychain first for this job and restore the list after.
+          original_keychains=()
+          while IFS= read -r entry; do
+            entry="${entry#"${entry%%[![:space:]]*}"}"
+            entry="${entry#\"}"
+            entry="${entry%\"}"
+            [[ -z "$entry" ]] || original_keychains+=("$entry")
+          done < <(security list-keychains -d user)
           cleanup() {
+            security list-keychains -d user -s "${original_keychains[@]}" >/dev/null 2>&1 || true
             security delete-keychain "$keychain" >/dev/null 2>&1 || true
             rm -rf "$signing_dir"
           }
@@ -120,6 +132,7 @@ jobs:
           security create-keychain -p "$keychain_password" "$keychain"
           security set-keychain-settings -lut 21600 "$keychain"
           security unlock-keychain -p "$keychain_password" "$keychain"
+          security list-keychains -d user -s "$keychain" "${original_keychains[@]}"
           printf '%s' "$VC_CERT_P12_B64" | base64 --decode > "$signing_dir/certificate.p12"
           security import "$signing_dir/certificate.p12" -k "$keychain" \
             -P "$VC_CERT_PASSWORD" -T /usr/bin/codesign
@@ -307,7 +320,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@fa0a91b85d4f4041e017790ed8e50bd4db7168b5 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: dist-in
           merge-multiple: true
