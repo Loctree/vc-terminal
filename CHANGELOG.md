@@ -8,6 +8,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 Notable changes to the `alacritty_terminal` crate are documented in its
 [CHANGELOG](./alacritty_terminal/CHANGELOG.md).
 
+## 0.18.1
+
+### Packaging
+
+- Multi-OS release workflow: macOS (arm64, x86_64) signed with Developer ID and
+  notarized, Linux (x86_64, arm64) and Windows (x86_64) builds, GPG signatures
+  and SHA-256 sums for every asset
+- CI now also runs on Linux, so Linux-only tests and lints are exercised
+
+### Fixed
+
+- Shell completions for zsh and fish describe the current `--config-file`
+  default
+- Kitty animation frames are promoted lazily without a double map lookup
+- IPC tests accept a peer close reported as `ENOTCONN` on macOS
+- Durable detach test no longer races `SIGHUP` readiness
+
 ## 0.18.0
 
 ### Packaging
