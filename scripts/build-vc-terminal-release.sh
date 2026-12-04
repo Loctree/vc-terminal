@@ -68,12 +68,11 @@ fi
 [[ -x "$BINARY" ]] || die "missing release binary: $BINARY"
 COMMIT_FULL="$(git rev-parse HEAD)"
 COMMIT_SHORT="$(git rev-parse --short HEAD)"
+EXPECTED_VERSION_OUTPUT="vc-terminal $APP_VERSION ($COMMIT_SHORT)"
 if [[ -z "$TARGET_TRIPLE" || "$TARGET_TRIPLE" == "$(uname -m)-apple-darwin" || ( "$TARGET_TRIPLE" == "aarch64-apple-darwin" && "$(uname -m)" == "arm64" ) ]]; then
   VERSION_OUTPUT="$("$BINARY" --version)"
-  [[ "$VERSION_OUTPUT" == "alacritty $APP_VERSION ($COMMIT_SHORT)" ]] \
+  [[ "$VERSION_OUTPUT" == "$EXPECTED_VERSION_OUTPUT" ]] \
     || die "binary does not match Cargo version and HEAD: $VERSION_OUTPUT (rebuild release-bins)"
-else
-  VERSION_OUTPUT="alacritty $APP_VERSION ($COMMIT_SHORT)"
 fi
 
 # Use only the existing Developer ID keychain identity (or explicit CI keychain
@@ -242,7 +241,7 @@ codesign "${SIGN_ARGS[@]}" --entitlements "$ENTITLEMENTS" "$APP_BUNDLE/Contents/
 codesign "${SIGN_ARGS[@]}" --entitlements "$ENTITLEMENTS" "$APP_BUNDLE"
 codesign --verify --deep --strict --verbose=2 "$APP_BUNDLE"
 if [[ -z "$TARGET_TRIPLE" || "$TARGET_TRIPLE" == "$(uname -m)-apple-darwin" || ( "$TARGET_TRIPLE" == "aarch64-apple-darwin" && "$(uname -m)" == "arm64" ) ]]; then
-  [[ "$("$APP_BUNDLE/Contents/MacOS/vc-terminal" --version)" == "$VERSION_OUTPUT" ]] \
+  [[ "$("$APP_BUNDLE/Contents/MacOS/vc-terminal" --version)" == "$EXPECTED_VERSION_OUTPUT" ]] \
     || die 'packaged binary version changed'
 fi
 
