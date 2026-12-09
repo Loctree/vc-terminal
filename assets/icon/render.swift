@@ -115,9 +115,44 @@ for y in 0..<1024 {
     }
 }
 let destination = root.appendingPathComponent("vc-terminal-icon-dark.png")
+let ringsURL = root.appendingPathComponent("vc-terminal.icon/Assets/vc-terminal-rings.png")
+let rings = NSBitmapImageRep(
+    bitmapDataPlanes: nil, pixelsWide: 1024, pixelsHigh: 1024,
+    bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+    colorSpaceName: .deviceRGB, bitmapFormat: .alphaNonpremultiplied,
+    bytesPerRow: 4096, bitsPerPixel: 32
+)!
+rings.setProperty(.colorSyncProfileData, withValue: NSColorSpace.sRGB.iccProfileData!)
+let ringsData = rings.bitmapData!
+for y in 0..<1024 {
+    for x in 0..<1024 {
+        let source = y * light.bytesPerRow + x * 4
+        let target = y * 4096 + x * 4
+        if input[source + 3] == 255 {
+            let lum = (Double(input[source]) + Double(input[source + 1]) + Double(input[source + 2])) / 3.0
+            if lum < 170.0 {
+                let coverage = max(0.0, min(1.0, (170.0 - lum) / 170.0))
+                let outA = UInt8((coverage * 255.0).rounded())
+                if outA > 0 {
+                    ringsData[target] = 255
+                    ringsData[target + 1] = 255
+                    ringsData[target + 2] = 255
+                    ringsData[target + 3] = outA
+                    continue
+                }
+            }
+        }
+        ringsData[target] = 0
+        ringsData[target + 1] = 0
+        ringsData[target + 2] = 0
+        ringsData[target + 3] = 0
+    }
+}
 if verify {
     let actual = NSBitmapImageRep(data: try Data(contentsOf: destination))!
     comparePixels(actual, dark)
+    let actualRings = NSBitmapImageRep(data: try Data(contentsOf: ringsURL))!
+    comparePixels(actualRings, rings)
     for y in 0..<1024 {
         for x in 0..<1024 {
             let original = light.colorAt(x: x, y: y)!
@@ -133,13 +168,17 @@ if verify {
     for (x, y) in [(512, 392), (365, 645), (656, 645)] {
         precondition(light.colorAt(x: x, y: y)!.redComponent > 0.7)
         precondition(actual.colorAt(x: x, y: y)!.redComponent < 0.15)
+        precondition(actualRings.colorAt(x: x, y: y)!.alphaComponent == 0)
     }
     for (x, y) in [(512, 250), (230, 645), (791, 645)] {
         precondition(light.colorAt(x: x, y: y)!.redComponent < 0.05)
         precondition(actual.colorAt(x: x, y: y)!.redComponent > 0.8)
+        precondition(actualRings.colorAt(x: x, y: y)!.alphaComponent > 0.9)
     }
     print("verified: exact canonical alpha, contours, hollow centers and pointwise gloss tint")
 } else {
     try dark.representation(using: .png, properties: [:])!.write(to: destination)
-    print("rendered: dark from exact Founder light raster")
+    try FileManager.default.createDirectory(at: ringsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try rings.representation(using: .png, properties: [:])!.write(to: ringsURL)
+    print("rendered: dark + Liquid Glass ring layer from exact Founder light raster")
 }

@@ -90,10 +90,14 @@ elif name == 'hdiutil':
             plist = plistlib.load(f)
         self.assertEqual(plist["CFBundleExecutable"], "vc-terminal")
         self.assertEqual(plist["CFBundleIdentifier"], "io.vetcoders.vc-terminal")
+        self.assertEqual(plist["CFBundleIconFile"], "alacritty.icns")
+        self.assertEqual(plist["CFBundleIconName"], "vc-terminal")
         self.assertEqual(plist["CFBundleShortVersionString"], self.version)
         self.assertEqual(plist["VCTerminalBuildCommit"], self.commit)
         self.assertFalse(any(k.startswith("com.apple.security.") for k in plist))
         resources = app / "Contents/Resources"
+        self.assertTrue((resources / "Assets.car").is_file())
+        self.assertTrue((resources / "alacritty.icns").is_file())
         fonts = resources / plist["ATSApplicationFontsPath"]
         for source in (ROOT / "assets/fonts/source-code-pro").iterdir():
             if source.suffix == ".ttf" or source.name == "OFL.txt":

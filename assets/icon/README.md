@@ -13,10 +13,16 @@ replaces black; silver body and highlight tones remain ordered over the navy
 The light asset remains byte-identical to the supplied PNG.
 
 `vc-terminal-icon.png` is the dark static fallback, byte-identical to
-`vc-terminal-icon-dark.png`. The macOS application observes its effective system
-appearance and selects the matching native NSImage. Only `applicationIconImage`
-is changed: terminal/window themes, ANSI palettes and user configuration remain
-independent. Older macOS or failed decoding retains the bundle's static ICNS.
+`vc-terminal-icon-dark.png`. On macOS 26+ (Tahoe / Liquid Glass), the layered
+`vc-terminal.icon` bundle compiles via `xcrun actool` into
+`Contents/Resources/Assets.car` (`CFBundleIconName = vc-terminal`), providing
+full-bleed native Light, Dark (`RegularDark`), Clear and Tinted squircle icons
+in Finder, Spotlight and the Dock without Tahoe "squircle jail" shrinking. On
+macOS 14–15 (or unbundled executables without `Assets.car`), the application
+observes its effective system appearance and selects the matching native
+`NSImage`. Only `applicationIconImage` is changed: terminal/window themes, ANSI
+palettes and user configuration remain independent. Older macOS or failed
+decoding retains the bundle's static ICNS.
 
 On macOS, `make icons` regenerates the dark master, 128px reference and ICNS
 representations up to 1024px. `make icons-check` checks the canonical digest,
