@@ -1,6 +1,7 @@
 """Regression checks for the static product mark and its carriers."""
 
 import hashlib
+import json
 import shutil
 import struct
 import subprocess
@@ -12,6 +13,9 @@ ROOT = Path(__file__).resolve().parents[2]
 MASTER = ROOT / "assets/icon/vc-terminal-icon.png"
 REFERENCE = ROOT / "assets/icon/terminal.png"
 ICNS = ROOT / "extra/osx/vc-terminal.app/Contents/Resources/alacritty.icns"
+ASSETS_CAR = ROOT / "extra/osx/vc-terminal.app/Contents/Resources/Assets.car"
+LIQUID_GLASS_ICON = ROOT / "assets/icon/vc-terminal.icon/icon.json"
+LIQUID_GLASS_RINGS = ROOT / "assets/icon/vc-terminal.icon/Assets/vc-terminal-rings.png"
 MARK = ROOT / "assets/icon/vc-terminal-icon-light.png"
 MARK_SHA256 = "0f970578d5cb6aea1472840e4a2f03b3f5a294a9e6e26c682409f5e4767b9a2d"
 
@@ -97,6 +101,27 @@ class ProductIconTests(unittest.TestCase):
                 ],
                 check=True,
             )
+
+    def test_tahoe_liquid_glass_catalog_carries_light_dark_and_tintable_appearances(self):
+        self.assertTrue(LIQUID_GLASS_ICON.is_file())
+        self.assertEqual(png_size(LIQUID_GLASS_RINGS), (1024, 1024))
+        spec = json.loads(LIQUID_GLASS_ICON.read_text())
+        appearances = {entry.get("appearance", "default") for entry in spec["fill-specializations"]}
+        self.assertEqual(appearances, {"default", "dark"})
+        self.assertTrue(ASSETS_CAR.is_file())
+        self.assertGreater(ASSETS_CAR.stat().st_size, 64_000)
+        if shutil.which("xcrun"):
+            info = subprocess.run(
+                ["xcrun", "assetutil", "--info", str(ASSETS_CAR)],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            catalog = json.loads(info.stdout)
+            catalog_appearances = catalog[0].get("Appearances", {})
+            self.assertIn("NSAppearanceNameAqua", catalog_appearances)
+            self.assertIn("NSAppearanceNameDarkAqua", catalog_appearances)
+            self.assertIn("ISAppearanceTintable", catalog_appearances)
 
 
 if __name__ == "__main__":

@@ -24,6 +24,8 @@
   <string>1</string>
   <key>CFBundleIconFile</key>
   <string>alacritty.icns</string>
+  <key>CFBundleIconName</key>
+  <string>vc-terminal</string>
   <key>ATSApplicationFontsPath</key>
   <string>fonts/source-code-pro</string>
   <key>NSHighResolutionCapable</key>

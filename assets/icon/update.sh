@@ -98,4 +98,27 @@ else
 fi
 rm -rf terminal.iconset
 
-echo "ok: terminal.png + $ICNS_OUT from $src (full-bleed 1:1)"
+# Compile the layered macOS Tahoe Liquid Glass bundle (`vc-terminal.icon` ->
+# `Assets.car`) into an isolated staging directory so `alacritty.icns` keeps the
+# canonical static representations untouched for older macOS releases.
+ASSETS_CAR_OUT="$ROOT/extra/osx/vc-terminal.app/Contents/Resources/Assets.car"
+if [[ -d "$ROOT/assets/icon/vc-terminal.icon" ]] && command -v xcrun >/dev/null 2>&1; then
+  actool_stage="$(mktemp -d "${TMPDIR:-/tmp}/vc-terminal-actool.XXXXXX")"
+  if xcrun actool "$ROOT/assets/icon/vc-terminal.icon" \
+      --compile "$actool_stage" \
+      --output-format human-readable-text \
+      --notices --warnings --errors \
+      --output-partial-info-plist "$actool_stage/partial.plist" \
+      --app-icon vc-terminal \
+      --include-all-app-icons \
+      --enable-on-demand-resources NO \
+      --development-region en \
+      --target-device mac \
+      --minimum-deployment-target 14.0 \
+      --platform macosx >/dev/null && [[ -s "$actool_stage/Assets.car" ]]; then
+    cp "$actool_stage/Assets.car" "$ASSETS_CAR_OUT"
+  fi
+  rm -rf "$actool_stage"
+fi
+
+echo "ok: terminal.png + $ICNS_OUT (+ Assets.car) from $src (full-bleed 1:1)"

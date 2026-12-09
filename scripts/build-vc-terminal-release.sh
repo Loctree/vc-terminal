@@ -213,6 +213,27 @@ cp "$REPO_ROOT"/extra/completions/{_alacritty,alacritty.bash,alacritty.fish} "$A
 mkdir -p "$APP_BUNDLE/Contents/Resources/fonts/source-code-pro"
 cp "$FONT_DIR"/*.ttf "$FONT_DIR/OFL.txt" "$APP_BUNDLE/Contents/Resources/fonts/source-code-pro/"
 
+if [[ -d "$REPO_ROOT/assets/icon/vc-terminal.icon" ]] && command -v xcrun >/dev/null 2>&1; then
+  actool_stage="$(mktemp -d "$STAGING_DIR/actool.XXXXXX")"
+  if xcrun actool "$REPO_ROOT/assets/icon/vc-terminal.icon" \
+      --compile "$actool_stage" \
+      --output-format human-readable-text \
+      --notices --warnings --errors \
+      --output-partial-info-plist "$actool_stage/partial.plist" \
+      --app-icon vc-terminal \
+      --include-all-app-icons \
+      --enable-on-demand-resources NO \
+      --development-region en \
+      --target-device mac \
+      --minimum-deployment-target 14.0 \
+      --platform macosx >/dev/null 2>&1 && [[ -s "$actool_stage/Assets.car" ]]; then
+    cp "$actool_stage/Assets.car" "$APP_BUNDLE/Contents/Resources/Assets.car"
+    ok "compiled Tahoe Liquid Glass icon catalog (Assets.car)"
+  fi
+  rm -rf "$actool_stage"
+fi
+[[ -s "$APP_BUNDLE/Contents/Resources/Assets.car" ]] || die 'Assets.car missing; run make icons on Xcode 26+'
+
 python3 - "$APP_BUNDLE/Contents/Info.plist" "$APP_VERSION" "$COMMIT_FULL" <<'PLIST'
 import datetime, plistlib, subprocess, sys
 path, version, commit = sys.argv[1:]
@@ -221,6 +242,8 @@ with open(path, 'rb') as f:
 plist.update(
     CFBundleExecutable='vc-terminal',
     CFBundleIdentifier='io.vetcoders.vc-terminal',
+    CFBundleIconFile='alacritty.icns',
+    CFBundleIconName='vc-terminal',
     CFBundleShortVersionString=version,
     CFBundleVersion=subprocess.check_output(['git', 'rev-list', '--count', 'HEAD'], text=True).strip(),
     ATSApplicationFontsPath='fonts/source-code-pro',

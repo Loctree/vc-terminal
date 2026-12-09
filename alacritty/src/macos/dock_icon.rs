@@ -78,8 +78,42 @@ pub struct DockIcon {
     observer: Retained<AppearanceObserver>,
 }
 
+fn macos_product_major() -> Option<u32> {
+    let mut buf = [0u8; 32];
+    let mut len = buf.len();
+    let rc = unsafe {
+        libc::sysctlbyname(
+            c"kern.osproductversion".as_ptr(),
+            buf.as_mut_ptr().cast(),
+            &mut len,
+            std::ptr::null_mut(),
+            0,
+        )
+    };
+    if rc != 0 || len == 0 {
+        return None;
+    }
+    let end = buf[..len].iter().position(|&b| b == 0).unwrap_or(len);
+    std::str::from_utf8(&buf[..end]).ok()?.split('.').next()?.parse().ok()
+}
+
+fn bundle_uses_native_tahoe_catalog() -> bool {
+    if macos_product_major().is_none_or(|major| major < 26) {
+        return false;
+    }
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| {
+            exe.parent()?.parent().map(|contents| contents.join("Resources/Assets.car"))
+        })
+        .is_some_and(|car| car.is_file())
+}
+
 impl DockIcon {
     pub fn install() -> Option<Self> {
+        if bundle_uses_native_tahoe_catalog() {
+            return None;
+        }
         let mtm = MainThreadMarker::new()?;
         let app = NSApplication::sharedApplication(mtm);
         // Older macOS and failed image decoding retain the bundle's ICNS.
