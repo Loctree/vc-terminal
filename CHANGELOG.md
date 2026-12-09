@@ -8,6 +8,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 Notable changes to the `alacritty_terminal` crate are documented in its
 [CHANGELOG](./alacritty_terminal/CHANGELOG.md).
 
+## 4.6.2
+
+### Packaging
+
+- Bundle a macOS Tahoe Liquid Glass `Assets.car` icon catalog (`Light`, `Dark`, and `Tintable` appearances) alongside `alacritty.icns`.
+
+### Fixed
+
+- Prevent macOS 26/27 Finder and Dock from shrinking `vc-terminal.app` onto a gray squircle plate under `RegularDark` icon appearance.
+
 ## 4.6.1
 
 ### Packaging
