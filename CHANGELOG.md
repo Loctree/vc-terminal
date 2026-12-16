@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 Notable changes to the `alacritty_terminal` crate are documented in its
 [CHANGELOG](./alacritty_terminal/CHANGELOG.md).
 
+## 4.7.0
+
+### Packaging
+
+- Align the macOS and Windows package versions with Vibecrafted 4.7.0.
+
 ## 4.6.2
 
 ### Packaging
